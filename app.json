@@ -2,7 +2,7 @@
   "expo": {
     "name": "Meu Dinheiro",
     "slug": "meu-dinheiro",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "backgroundColor": "#0A0A0A",
     "icon": "./assets/icon.png",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.juliopvh.meudinheiro",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#010101",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -29,6 +29,19 @@
         "expo-router",
         {
           "root": "src/app"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 260,
+          "resizeMode": "contain",
+          "backgroundColor": "#0A0A0A",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0A0A0A"
+          }
         }
       ]
     ],
