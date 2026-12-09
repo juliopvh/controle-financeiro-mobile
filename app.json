@@ -2,7 +2,7 @@
   "expo": {
     "name": "Meu Dinheiro",
     "slug": "meu-dinheiro",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "backgroundColor": "#0A0A0A",
     "icon": "./assets/icon.png",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.juliopvh.meudinheiro",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#010101",
         "foregroundImage": "./assets/android-icon-foreground.png",
