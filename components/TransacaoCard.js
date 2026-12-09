@@ -43,12 +43,12 @@ export default function TransacaoCard({
 
       {/* TIPO E CATEGORIA */}
       <Text style={{ color: tema.subtitle, marginTop: 4 }}>
-        {receita ? "Receita" : "Despesa"} • {transacao.categoria}
+        {transacao.categoria}
       </Text>
 
       {/* DATA */}
       <Text style={{ color: tema.subtitle, fontSize: 12, marginTop: 6 }}>
-        Data: {formatarData(transacao.data)}
+        {formatarData(transacao.data)}
       </Text>
 
       {/* BOTÕES */}
@@ -56,9 +56,10 @@ export default function TransacaoCard({
         <Pressable
           onPress={aoEditar}
           style={{
-            flex: 1,
+            minWidth: 72,
             backgroundColor: tema.neutro,
-            padding: 10,
+            paddingVertical: 10,
+            paddingHorizontal: 14,
             borderRadius: 10,
           }}
         >
@@ -76,9 +77,10 @@ export default function TransacaoCard({
         <Pressable
           onPress={aoExcluir}
           style={{
-            flex: 1,
+            minWidth: 72,
             backgroundColor: colors.danger,
-            padding: 10,
+            paddingVertical: 10,
+            paddingHorizontal: 14,
             borderRadius: 10,
           }}
         >

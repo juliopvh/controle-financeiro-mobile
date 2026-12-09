@@ -10,7 +10,7 @@ export default function SeletorTipo({ tipo, aoAlterar, tema = colors.light }) {
   ];
 
   return (
-    <View style={{ flexDirection: "row", gap: 8, marginBottom: 15 }}>
+    <View style={{ flexDirection: "row", gap: 8, marginBottom: 18 }}>
       {opcoes.map((opcao) => {
         const ativo = tipo === opcao.valor;
 
@@ -20,6 +20,8 @@ export default function SeletorTipo({ tipo, aoAlterar, tema = colors.light }) {
             onPress={() => aoAlterar(opcao.valor)}
             style={{
               flex: 1,
+              minHeight: 46,
+              justifyContent: "center",
               paddingVertical: 12,
               borderRadius: 12,
               alignItems: "center",

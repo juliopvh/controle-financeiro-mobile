@@ -19,7 +19,7 @@ export default function CampoTexto({
 
   return (
 
-    <View style={{ marginBottom: 15 }}>
+    <View style={{ marginBottom: 16, width: "100%" }}>
 
       <Text style={{ fontWeight: "bold", marginBottom: 6, color: tema.text }}>
         {titulo}
@@ -39,6 +39,8 @@ export default function CampoTexto({
           borderRadius: 12,
           padding: 13,
           color: tema.text,
+          fontSize: 16,
+          minHeight: 48,
         }}
       />
 

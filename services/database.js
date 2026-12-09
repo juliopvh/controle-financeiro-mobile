@@ -91,6 +91,10 @@ export async function listarTransacoes(
   return db.getAllAsync(sql, ...parametros);
 }
 
+export async function obterTransacao(db, id) {
+  return db.getFirstAsync("SELECT * FROM transacoes WHERE id = ?", id);
+}
+
 // ========================================
 // 4. ATUALIZAR TRANSAÇÃO
 // ========================================

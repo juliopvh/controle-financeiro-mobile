@@ -10,30 +10,26 @@ export const styles = StyleSheet.create({
   // CONTEÚDO
   conteudo: {
     flexGrow: 1,
-    justifyContent: "center",
     alignItems: "center",
     padding: 20,
-    paddingTop: 40,
+    paddingTop: 24,
+    paddingBottom: 32,
   },
 
   // CARTÃO
   cartao: {
     width: "100%",
-    maxWidth: 430,
-    borderRadius: 20,
-    padding: 22,
-    elevation: 3,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
+    maxWidth: 560,
+    borderRadius: 18,
+    padding: 20,
+    borderWidth: 1,
   },
 
   // TÍTULO
   titulo: {
-    fontSize: 23,
+    fontSize: 22,
     fontWeight: "700",
-    textAlign: "center",
+    textAlign: "left",
     letterSpacing: -0.3,
   },
 
@@ -76,7 +72,7 @@ export const styles = StyleSheet.create({
   },
 
   numero: {
-    fontSize: 52,
+    fontSize: 42,
     fontWeight: "800",
     letterSpacing: -1.5,
   },
@@ -102,7 +98,7 @@ export const styles = StyleSheet.create({
   textoProgresso: {
     textAlign: "center",
     marginTop: 8,
-    marginBottom: 15,
+    marginBottom: 10,
   },
 
   // MENSAGENS
@@ -164,16 +160,12 @@ export const styles = StyleSheet.create({
   // DASHBOARD - SALDO
   saldoCartao: {
     width: "100%",
-    maxWidth: 430,
+    maxWidth: 560,
     borderRadius: 20,
     padding: 22,
     marginBottom: 15,
     alignItems: "center",
-    elevation: 3,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
+    borderWidth: 1,
   },
 
   saldoRotulo: {
@@ -198,7 +190,8 @@ export const styles = StyleSheet.create({
   resumoCaixa: {
     flex: 1,
     borderRadius: 14,
-    padding: 14,
+    padding: 12,
+    minWidth: 0,
   },
 
   resumoRotulo: {
@@ -251,5 +244,20 @@ export const styles = StyleSheet.create({
     marginTop: 18,
     fontSize: 12,
     textAlign: "center",
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 12,
+  },
+  pageContent: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
+  },
+  pagePadding: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 32,
   },
 });

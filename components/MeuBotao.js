@@ -25,6 +25,7 @@ export default function MeuBotao({
         alignItems: "center",
         justifyContent: "center",
         opacity: disabled ? 0.6 : 1,
+        width: "100%",
       }}
     >
 
