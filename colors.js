@@ -1,94 +1,159 @@
-// PALETA HARMONIZADA
-// Cada cor tem um único significado no app:
-// - primary   → marca (elementos fixos fora dos temas)
-// - success   → confirmação e conclusão
-// - danger    → ações destrutivas
-// - warning   → avisos (tom escuro, legível como texto)
-// - secondary → neutro global (fallback)
+// PALETA E TEMAS DO APP
 //
-// Cada tema define também:
-// - accent      → cor de destaque do tema (botão principal + barra de progresso)
-// - accentText  → cor do texto sobre o accent
-// - neutro      → cor dos botões neutros (Diminuir, Zerar, Tema, Editar...)
-// - neutroTexto → cor do texto sobre os botões neutros
+// Cada tema define as mesmas chaves, para que qualquer componente possa
+// consumir `tema.<chave>` sem saber qual tema esta ativo.
+//
+// Os neutros de cada tema carregam um leve tom da cor de marca, para que
+// fundo, cartoes e bordas conversem entre si (e com o cabecalho).
+//
+// Chaves principais:
+// - background / surface / surfaceAlt  -> planos de fundo
+// - text / subtitle / textMuted        -> tipografia
+// - accent / accentText / accentSoft   -> cor de marca e versao suave
+// - receita / despesa (+ versoes suaves)
+// - danger / dangerText                -> acoes destrutivas
+// - border / inputBackground / progressTrack
+// - neutro / neutroTexto               -> botoes secundarios
+// - overlay                            -> fundo de modais
 export const colors = {
-  // CORES PRINCIPAIS (globais)
+  // CORES GLOBAIS (nao variam com o tema)
   primary: "#EA580C",
   success: "#15803D",
   danger: "#DC2626",
   warning: "#B45309",
-  purple: "#820AD1", // Roxo Nubank
+  purple: "#820AD1",
   secondary: "#475569",
+  info: "#0EA5E9",
 
-  // CORES SEMÂNTICAS DO CONTROLE FINANCEIRO
-  receita: "#16A34A",
+  // CORES SEMANTICAS DO CONTROLE FINANCEIRO
+  receita: "#15803D",
   despesa: "#DC2626",
 
-  // TEMA CLARO (branco puro, tons neutros)
+  // TEMA CLARO (neutros quentes, combinando com o laranja da marca)
   light: {
-    background: "#FAFAFA",
+    escuro: false,
+    background: "#FBF7F4",
     surface: "#FFFFFF",
-    text: "#18181B",
-    subtitle: "#71717A",
-    inputBackground: "#F5F5F5",
-    border: "#E4E4E7",
-    visor: "#FFF7ED",
-    number: "#9A3412",
-    progressTrack: "#E4E4E7",
+    surfaceAlt: "#F5EEE8",
+    text: "#1D1815",
+    subtitle: "#7C6F66",
+    textMuted: "#A99C92",
+    inputBackground: "#F5EEE8",
+    border: "#EEE2D8",
+    progressTrack: "#EEE2D8",
     accent: "#EA580C",
     accentText: "#FFFFFF",
-    neutro: "#3F3F46",
+    accentSoft: "#FCEBDF",
+    receita: "#15803D",
+    despesa: "#DC2626",
+    receitaSuave: "#E7F6EC",
+    despesaSuave: "#FCEBE9",
+    warningSuave: "#FBF0D9",
+    warning: "#B45309",
+    danger: "#DC2626",
+    dangerText: "#FFFFFF",
+    neutro: "#3B3531",
     neutroTexto: "#FFFFFF",
+    overlay: "rgba(28, 20, 15, 0.45)",
+    sombra: "#3A1B08",
   },
 
-  // TEMA ESCURO (preto profundo, tons neutros)
+  // TEMA ESCURO (carvao quente)
   dark: {
-    background: "#0A0A0A",
-    surface: "#171717",
-    text: "#FAFAFA",
-    subtitle: "#A1A1AA",
-    inputBackground: "#0D0D0D",
-    border: "#2E2E33",
-    visor: "#232328",
-    number: "#FFFFFF",
-    progressTrack: "#2E2E33",
-    accent: "#EA580C",
-    accentText: "#FFFFFF",
-    neutro: "#3A3A40",
-    neutroTexto: "#FFFFFF",
+    escuro: true,
+    background: "#0B0908",
+    surface: "#151110",
+    surfaceAlt: "#201A17",
+    text: "#FAF5F1",
+    subtitle: "#B7A9A0",
+    textMuted: "#8B7D74",
+    inputBackground: "#1A1512",
+    border: "#2C2521",
+    progressTrack: "#2C2521",
+    accent: "#F97316",
+    accentText: "#1A0E05",
+    accentSoft: "#2A1910",
+    receita: "#4ADE80",
+    despesa: "#F87171",
+    receitaSuave: "#10241A",
+    despesaSuave: "#2C1513",
+    warningSuave: "#2A2110",
+    warning: "#FBBF24",
+    danger: "#F87171",
+    dangerText: "#2A0A0A",
+    neutro: "#2B2725",
+    neutroTexto: "#FAF5F1",
+    overlay: "rgba(0, 0, 0, 0.65)",
+    sombra: "#000000",
   },
 
-  // TEMA ROXO (estilo Nubank)
+  // TEMA ROXO (estilo fintech, neutros violeta)
   purpleTheme: {
-    background: "#12081F",
-    surface: "#1D0F33",
-    text: "#F5F3FF",
-    subtitle: "#C4B5FD",
-    inputBackground: "#160A28",
-    border: "#820AD1",
-    visor: "#2A1454",
-    number: "#FFFFFF",
-    progressTrack: "#3A2166",
-    accent: "#820AD1",
-    accentText: "#FFFFFF",
-    neutro: "#35205E",
-    neutroTexto: "#FFFFFF",
+    escuro: true,
+    background: "#0F0720",
+    surface: "#1A0E2E",
+    surfaceAlt: "#241340",
+    text: "#F6F2FF",
+    subtitle: "#C6B6EE",
+    textMuted: "#8D7BB6",
+    inputBackground: "#160A29",
+    border: "#322054",
+    progressTrack: "#322054",
+    accent: "#A855F7",
+    accentText: "#180528",
+    accentSoft: "#291550",
+    receita: "#4ADE80",
+    despesa: "#FB7185",
+    receitaSuave: "#12251C",
+    despesaSuave: "#2C1220",
+    warningSuave: "#2A2110",
+    warning: "#FBBF24",
+    danger: "#FB7185",
+    dangerText: "#2A0713",
+    neutro: "#32205C",
+    neutroTexto: "#F6F2FF",
+    overlay: "rgba(6, 2, 14, 0.62)",
+    sombra: "#000000",
   },
 
-  // TEMA TERMINAL (verde neon)
+  // TEMA TERMINAL (verde neon) - experimental
   terminal: {
-    background: "#060A06",
-    surface: "#0C140C",
+    escuro: true,
+    background: "#050805",
+    surface: "#0B120C",
+    surfaceAlt: "#101C11",
     text: "#00FF41",
-    subtitle: "#1FA34A",
+    subtitle: "#3FB869",
+    textMuted: "#2B7A48",
     inputBackground: "#081208",
-    border: "#1C4A28",
-    visor: "#0D1F10",
-    number: "#00FF41",
-    progressTrack: "#12301B",
+    border: "#1B4426",
+    progressTrack: "#173A22",
     accent: "#00FF41",
     accentText: "#04150A",
-    neutro: "#133020",
+    accentSoft: "#0C2011",
+    receita: "#00FF41",
+    despesa: "#FF6B6B",
+    receitaSuave: "#0A1F10",
+    despesaSuave: "#241010",
+    warningSuave: "#1F1B08",
+    warning: "#FFD400",
+    danger: "#FF6B6B",
+    dangerText: "#2A0808",
+    neutro: "#123322",
     neutroTexto: "#00FF41",
+    overlay: "rgba(0, 0, 0, 0.72)",
+    sombra: "#000000",
   },
 };
+
+// Nome amigavel de cada tema (usado em Ajustes)
+export const NOMES_TEMAS = {
+  sistema: "Automático",
+  light: "Claro",
+  dark: "Escuro",
+  purpleTheme: "Roxo",
+  terminal: "Terminal",
+};
+
+// Ordem de exibicao em Ajustes
+export const LISTA_TEMAS = ["sistema", "light", "dark", "purpleTheme", "terminal"];

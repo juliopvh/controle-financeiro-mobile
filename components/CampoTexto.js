@@ -1,51 +1,71 @@
-// COMPONENTE CAMPO TEXTO PADRONIZADO
-import {
-  View,
-  Text,
-  TextInput
-} from "react-native";
+// CAMPO DE TEXTO PADRONIZADO
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { TextInput, View } from "react-native";
 
-import { colors } from "../colors";
+import { useAppContext } from "../contexts/AppContext";
+import { espaco, fonte, raio } from "../theme/tokens";
+import Texto from "./Texto";
 
 export default function CampoTexto({
   titulo,
   valor,
   aoAlterar,
   placeholder,
-  tema = colors.light,
-  keyboardType,
+  icone,
+  direita,
+  multiline = false,
+  style,
   ...rest
 }) {
+  const { tema } = useAppContext();
 
   return (
+    <View style={[{ marginBottom: espaco.lg }, style]}>
+      {!!titulo && (
+        <Texto variante="micro" cor="subtitle" style={{ marginBottom: espaco.xs + 2 }}>
+          {titulo.toUpperCase()}
+        </Texto>
+      )}
 
-    <View style={{ marginBottom: 16, width: "100%" }}>
-
-      <Text style={{ fontWeight: "bold", marginBottom: 6, color: tema.text }}>
-        {titulo}
-      </Text>
-
-      <TextInput
-        value={valor}
-        onChangeText={aoAlterar}
-        placeholder={placeholder}
-        placeholderTextColor={tema.subtitle}
-        keyboardType={keyboardType}
-        {...rest}
+      <View
         style={{
+          flexDirection: "row",
+          alignItems: multiline ? "flex-start" : "center",
+          gap: espaco.sm,
+          backgroundColor: tema.inputBackground,
           borderWidth: 1,
           borderColor: tema.border,
-          backgroundColor: tema.inputBackground,
-          borderRadius: 12,
-          padding: 13,
-          color: tema.text,
-          fontSize: 16,
-          minHeight: 48,
+          borderRadius: raio.md,
+          paddingHorizontal: espaco.md,
+          minHeight: 50,
+          paddingVertical: multiline ? espaco.md : 0,
         }}
-      />
+      >
+        {icone && (
+          <MaterialCommunityIcons name={icone} size={20} color={tema.textMuted} />
+        )}
 
+        <TextInput
+          value={valor}
+          onChangeText={aoAlterar}
+          placeholder={placeholder}
+          placeholderTextColor={tema.textMuted}
+          multiline={multiline}
+          accessibilityLabel={titulo || placeholder}
+          style={{
+            flex: 1,
+            color: tema.text,
+            fontFamily: fonte.regular,
+            fontSize: 15,
+            paddingVertical: espaco.md,
+            textAlignVertical: multiline ? "top" : "center",
+            minHeight: multiline ? 72 : undefined,
+          }}
+          {...rest}
+        />
+
+        {direita}
+      </View>
     </View>
-
   );
-
 }

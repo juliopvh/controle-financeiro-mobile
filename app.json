@@ -4,9 +4,9 @@
     "slug": "meu-dinheiro",
     "version": "1.0.0",
     "orientation": "portrait",
-    "backgroundColor": "#0A0A0A",
+    "backgroundColor": "#0B0908",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
@@ -28,7 +28,8 @@
         {
           "root": "src/app"
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

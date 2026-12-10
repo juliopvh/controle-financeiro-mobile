@@ -1,1 +1,1 @@
-export { default } from "../../../screens/EditarTransacaoScreen";
+export { default } from "../../../screens/TransacaoScreen";

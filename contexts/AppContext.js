@@ -3,89 +3,196 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useColorScheme } from "react-native";
 
-import { colors } from "../colors";
+import { colors, LISTA_TEMAS, NOMES_TEMAS } from "../colors";
+import { inicioDoMes, ehMesAtual, somarMeses } from "../services/formato";
+import { espaco, raio, tipo } from "../theme/tokens";
 
-// CHAVE USADA PARA GUARDAR O TEMA ESCOLHIDO
+// CHAVES PERSISTIDAS NO DISPOSITIVO
 const CHAVE_TEMA = "tema";
+const CHAVE_ESCONDER = "esconderValores";
+const CHAVE_ORCAMENTO = "orcamento";
 
-// TEMAS DISPONÍVEIS NO APP
-export const TEMAS = ["light", "dark", "purpleTheme", "terminal"];
+// TEMAS DISPONIVEIS NO APP
+export const TEMAS = LISTA_TEMAS;
 
-// NOME AMIGÁVEL DE CADA TEMA
-export const NOMES_TEMAS = {
-  light: "Claro",
-  dark: "Escuro",
-  purpleTheme: "Roxo",
-  terminal: "Terminal",
-};
+export { NOMES_TEMAS };
 
-// CRIANDO O CONTEXTO
 const AppContext = createContext(null);
 
-// PROVIDER DO APLICATIVO
 export function AppProvider({ children }) {
-  // ESTADO GLOBAL DO TEMA
-  const [temaAtual, setTemaAtual] = useState("light");
+  const esquemaSistema = useColorScheme();
 
-  // ESTADO GLOBAL DO NOME
+  // TEMA ESCOLHIDO ("sistema" segue o aparelho)
+  const [temaAtual, setTemaAtual] = useState("sistema");
+
+  // PRIVACIDADE: ESCONDER VALORES
+  const [esconderValores, setEsconderValores] = useState(false);
+
+  // MES VISUALIZADO (sempre o dia 1, ao meio-dia)
+  const [mes, setMes] = useState(() => inicioDoMes(new Date()));
+
+  // ORCAMENTO MENSAL DE DESPESAS (opcional)
+  const [orcamento, setOrcamento] = useState(0);
+
+  // NOME DO USUARIO (mantido para compatibilidade)
   const [nomeUsuario, setNomeUsuario] = useState("");
 
-  // CARREGAR O TEMA SALVO AO ABRIR O APP
+  // CARREGA AS PREFERENCIAS SALVAS
   useEffect(() => {
-    const carregarTema = async () => {
+    const carregarPreferencias = async () => {
       try {
-        const salvo = await AsyncStorage.getItem(CHAVE_TEMA);
+        const valores = await AsyncStorage.multiGet([
+          CHAVE_TEMA,
+          CHAVE_ESCONDER,
+          CHAVE_ORCAMENTO,
+        ]);
 
-        if (salvo && TEMAS.includes(salvo)) {
-          setTemaAtual(salvo);
+        const mapa = Object.fromEntries(valores);
+        const temaSalvo = mapa[CHAVE_TEMA];
+
+        if (temaSalvo && TEMAS.includes(temaSalvo)) {
+          setTemaAtual(temaSalvo);
+        }
+
+        if (mapa[CHAVE_ESCONDER] === "true") {
+          setEsconderValores(true);
+        }
+
+        const orcamentoSalvo = Number(mapa[CHAVE_ORCAMENTO]);
+
+        if (Number.isFinite(orcamentoSalvo) && orcamentoSalvo > 0) {
+          setOrcamento(orcamentoSalvo);
         }
       } catch (erro) {
-        console.error("Erro ao carregar o tema:", erro);
+        console.error("Erro ao carregar preferencias:", erro);
       }
     };
 
-    carregarTema();
+    carregarPreferencias();
   }, []);
 
-  // PALETA ATUAL
-  const tema = colors[temaAtual] || colors.light;
+  // TEMA RESOLVIDO: "sistema" usa a preferencia do aparelho
+  const temaResolvido =
+    temaAtual === "sistema"
+      ? esquemaSistema === "dark"
+        ? "dark"
+        : "light"
+      : temaAtual;
 
-  // PRÓXIMO TEMA DA SEQUÊNCIA (claro → escuro → roxo → terminal)
-  const proximoTema = TEMAS[(TEMAS.indexOf(temaAtual) + 1) % TEMAS.length];
+  const tema = useMemo(
+    () => ({
+      ...colors[temaResolvido],
+      nome: temaResolvido,
+      tipo,
+      espaco,
+      raio,
+    }),
+    [temaResolvido],
+  );
 
-  // FUNÇÃO PARA TROCAR O TEMA E PERSISTIR A ESCOLHA
-  const trocarTema = useCallback(() => {
-    const proximo = TEMAS[(TEMAS.indexOf(temaAtual) + 1) % TEMAS.length];
+  const definirTema = useCallback((novoTema) => {
+    if (!TEMAS.includes(novoTema)) {
+      return;
+    }
 
-    setTemaAtual(proximo);
-
-    AsyncStorage.setItem(CHAVE_TEMA, proximo).catch((erro) =>
+    setTemaAtual(novoTema);
+    AsyncStorage.setItem(CHAVE_TEMA, novoTema).catch((erro) =>
       console.error("Erro ao salvar o tema:", erro),
     );
-  }, [temaAtual]);
+  }, []);
 
-  return (
-    <AppContext.Provider
-      value={{
-        temaAtual,
-        tema,
-        proximoTema,
-        trocarTema,
-        nomeUsuario,
-        setNomeUsuario,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+  // MANTIDO: alterna para a proxima opcao (usado em versoes anteriores)
+  const trocarTema = useCallback(() => {
+    const indice = TEMAS.indexOf(temaAtual);
+    const proximo = TEMAS[(indice + 1) % TEMAS.length];
+
+    definirTema(proximo);
+  }, [temaAtual, definirTema]);
+
+  const alternarValores = useCallback(() => {
+    setEsconderValores((atual) => {
+      const proximo = !atual;
+
+      AsyncStorage.setItem(CHAVE_ESCONDER, String(proximo)).catch((erro) =>
+        console.error("Erro ao salvar a preferencia de valores:", erro),
+      );
+
+      return proximo;
+    });
+  }, []);
+
+  const definirOrcamento = useCallback((valor) => {
+    const numero = Number(valor) || 0;
+
+    setOrcamento(numero);
+    AsyncStorage.setItem(CHAVE_ORCAMENTO, String(numero)).catch((erro) =>
+      console.error("Erro ao salvar o orcamento:", erro),
+    );
+  }, []);
+
+  const mudarMes = useCallback((quantidade) => {
+    setMes((atual) => somarMeses(atual, quantidade));
+  }, []);
+
+  const definirMes = useCallback((data) => {
+    setMes(inicioDoMes(data));
+  }, []);
+
+  const irParaMesAtual = useCallback(() => {
+    setMes(inicioDoMes(new Date()));
+  }, []);
+
+  const mesAtual = ehMesAtual(mes);
+
+  const valor = useMemo(
+    () => ({
+      temaAtual,
+      temaResolvido,
+      tema,
+      definirTema,
+      trocarTema,
+      proximoTema: TEMAS[(TEMAS.indexOf(temaAtual) + 1) % TEMAS.length],
+      esconderValores,
+      alternarValores,
+      mes,
+      mesAtual,
+      definirMes,
+      mudarMes,
+      irParaMesAtual,
+      orcamento,
+      definirOrcamento,
+      nomeUsuario,
+      setNomeUsuario,
+    }),
+    [
+      temaAtual,
+      temaResolvido,
+      tema,
+      definirTema,
+      trocarTema,
+      esconderValores,
+      alternarValores,
+      mes,
+      mesAtual,
+      definirMes,
+      mudarMes,
+      irParaMesAtual,
+      orcamento,
+      definirOrcamento,
+      nomeUsuario,
+    ],
   );
+
+  return <AppContext.Provider value={valor}>{children}</AppContext.Provider>;
 }
 
-// FUNÇÃO PARA ACESSAR O CONTEXTO
 export function useAppContext() {
   const contexto = useContext(AppContext);
 
