@@ -9,6 +9,7 @@ import {
 } from "@expo-google-fonts/inter";
 import { SQLiteProvider } from "expo-sqlite";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { Platform, UIManager } from "react-native";
@@ -17,9 +18,23 @@ import { AppProvider, useAppContext } from "../../contexts/AppContext";
 import { AuthProvider, useAuth } from "../../contexts/AuthContext";
 import { initializeDatabase } from "../../services/database";
 
+// A splash nativa fica visivel ate o app ter conteudo. Sem isso, o Router
+// tenta escondê-la uma unica vez, antes de existir tela, e ela pode ficar
+// presa (tela preta com a logo) no Android.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions({ duration: 250, fade: true });
+
 function AppStack() {
   const { tema } = useAppContext();
   const { usuario, carregando } = useAuth();
+
+  // Esconde a splash quando a sessao terminou de carregar (a tela ja tem
+  // o que mostrar: login ou inicio).
+  useEffect(() => {
+    if (!carregando) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [carregando]);
 
   if (carregando) {
     return null;
@@ -68,6 +83,16 @@ export default function RootLayout() {
     if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
       UIManager.setLayoutAnimationEnabledExperimental(true);
     }
+  }, []);
+
+  // Rede de seguranca: se fontes ou sessao travarem, a splash sai mesmo
+  // assim depois de alguns segundos (nunca fica presa).
+  useEffect(() => {
+    const limite = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    }, 5000);
+
+    return () => clearTimeout(limite);
   }, []);
 
   if (!fontesCarregadas && !erroFonte) {
