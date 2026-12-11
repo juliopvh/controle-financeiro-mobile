@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -19,6 +20,10 @@ import { espaco, raio, tipo } from "../theme/tokens";
 const CHAVE_TEMA = "tema";
 const CHAVE_ESCONDER = "esconderValores";
 const CHAVE_ORCAMENTO = "orcamento";
+
+// Ultima escolha de tema feita no aparelho. Serve para a tela de login,
+// que existe antes de qualquer conta estar conectada.
+const CHAVE_TEMA_LOGIN = "tema:login";
 
 function chaveDaConta(chave, usuarioId) {
   return usuarioId ? `${chave}:u${usuarioId}` : chave;
@@ -49,18 +54,40 @@ export function AppProvider({ children }) {
   const [orcamento, setOrcamento] = useState(0);
 
   // CARREGA AS PREFERENCIAS DA CONTA CONECTADA
+  const contaAnterior = useRef(null);
+
   useEffect(() => {
     let ativo = true;
 
-    // Ao trocar de conta, nunca herda as preferencias da anterior.
-    setTemaAtual("sistema");
+    // Ao sair da conta, mantem o tema que ja estava na tela de login.
+    const saiuDaConta = contaAnterior.current !== null && usuarioId === null;
+    contaAnterior.current = usuarioId;
+
     setEsconderValores(false);
     setOrcamento(0);
     setMes(inicioDoMes(new Date()));
 
     if (!usuarioId) {
-      return undefined;
+      // Sem conta conectada, a tela de login usa a ultima escolha do aparelho.
+      if (!saiuDaConta) {
+        AsyncStorage.getItem(CHAVE_TEMA_LOGIN)
+          .then((temaSalvo) => {
+            if (ativo && temaSalvo && TEMAS.includes(temaSalvo)) {
+              setTemaAtual(temaSalvo);
+            }
+          })
+          .catch((erro) =>
+            console.error("Erro ao carregar o tema da tela de login:", erro),
+          );
+      }
+
+      return () => {
+        ativo = false;
+      };
     }
+
+    // Ao trocar de conta, nunca herda as preferencias da anterior.
+    setTemaAtual("sistema");
 
     const carregarPreferencias = async () => {
       try {
@@ -130,6 +157,9 @@ export function AppProvider({ children }) {
       }
 
       setTemaAtual(novoTema);
+      AsyncStorage.setItem(CHAVE_TEMA_LOGIN, novoTema).catch((erro) =>
+        console.error("Erro ao salvar o tema da tela de login:", erro),
+      );
       AsyncStorage.setItem(chaveDaConta(CHAVE_TEMA, usuarioId), novoTema).catch(
         (erro) => console.error("Erro ao salvar o tema:", erro),
       );
