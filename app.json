@@ -41,6 +41,15 @@
         {
           "faceIDPermission": "Use a biometria para entrar na sua conta do Meu Dinheiro."
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B0908",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
       ]
     ],
     "extra": {
