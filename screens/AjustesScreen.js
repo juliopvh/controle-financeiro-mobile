@@ -26,8 +26,11 @@ import { useAuth } from "../contexts/AuthContext";
 import {
   limparTransacoes,
   listarTransacoes,
+  salvarTransacao,
 } from "../services/database";
 import { SENHA_MINIMA } from "../services/auth";
+import { escolherBackup } from "../services/backup";
+import { chaveTransacao, ERRO_BACKUP_INVALIDO } from "../services/backupFormato";
 import { confirmar } from "../utils/confirmar";
 import { espaco, raio } from "../theme/tokens";
 
@@ -76,6 +79,7 @@ export default function AjustesScreen() {
   const [mensagemBiometria, setMensagemBiometria] = useState("");
   const [processandoBiometria, setProcessandoBiometria] = useState(false);
   const [exportando, setExportando] = useState(false);
+  const [importando, setImportando] = useState(false);
 
   // PAINEL "ALTERAR SENHA"
   const [painelSenhaAberto, setPainelSenhaAberto] = useState(false);
@@ -212,6 +216,101 @@ export default function AjustesScreen() {
       setMensagem("Não foi possível gerar o backup.");
     } finally {
       setExportando(false);
+    }
+  };
+
+  const aplicarImportacao = async (novas) => {
+    setImportando(true);
+
+    try {
+      // Tudo ou nada: se a gravacao falhar, nada e adicionado.
+      await db.withTransactionAsync(async () => {
+        for (const transacao of novas) {
+          await salvarTransacao(db, usuarioId, transacao);
+        }
+      });
+
+      setMensagem(
+        novas.length === 1
+          ? "1 transação importada."
+          : `${novas.length} transações importadas.`,
+      );
+    } catch (erro) {
+      console.error("Erro ao importar backup:", erro);
+      setMensagem("Não foi possível importar. Nenhuma transação foi adicionada.");
+    } finally {
+      setImportando(false);
+    }
+  };
+
+  const importar = async () => {
+    if (importando) {
+      return;
+    }
+
+    setMensagem("");
+
+    try {
+      const backup = await escolherBackup();
+
+      if (!backup) {
+        return;
+      }
+
+      if (backup.transacoes.length === 0) {
+        setMensagem(
+          "O arquivo não tem transações válidas. Escolha um .json exportado pelo Meu Dinheiro.",
+        );
+        return;
+      }
+
+      const existentes = await listarTransacoes(db, usuarioId, {
+        incluirIgnorados: true,
+      });
+      const conhecidas = new Set(existentes.map(chaveTransacao));
+      const novas = [];
+
+      for (const transacao of backup.transacoes) {
+        const chave = chaveTransacao(transacao);
+
+        if (!conhecidas.has(chave)) {
+          conhecidas.add(chave);
+          novas.push(transacao);
+        }
+      }
+
+      const repetidas = backup.transacoes.length - novas.length;
+      const resumo = [
+        `${backup.transacoes.length} no arquivo`,
+        `${novas.length} nova${novas.length === 1 ? "" : "s"}`,
+        repetidas > 0
+          ? `${repetidas} já existente${repetidas === 1 ? "" : "s"}`
+          : null,
+        backup.invalidas > 0
+          ? `${backup.invalidas} inválida${backup.invalidas === 1 ? "" : "s"}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+      if (novas.length === 0) {
+        setMensagem(`Nada para importar: ${resumo}.`);
+        return;
+      }
+
+      confirmar({
+        titulo: "Importar transações",
+        mensagem: `${resumo}.\n\nAs novas transações serão adicionadas aos seus lançamentos atuais.`,
+        textoConfirmar: "Importar",
+        aoConfirmar: () => aplicarImportacao(novas),
+      });
+    } catch (erro) {
+      console.error("Erro ao ler o backup:", erro);
+      setMensagem(
+        erro?.message === ERRO_BACKUP_INVALIDO
+          ? "Arquivo inválido. Escolha um .json exportado pelo Meu Dinheiro."
+          : "Não foi possível ler o arquivo escolhido.",
+      );
     }
   };
 
@@ -517,7 +616,8 @@ export default function AjustesScreen() {
           <Texto variante="secao">Dados</Texto>
           <Texto variante="legenda" cor="subtitle" style={{ marginBottom: espaco.md }}>
             Seus lançamentos ficam apenas neste aparelho e nesta conta. Exporte um backup
-            antes de trocar de celular ou desinstalar o app.
+            antes de trocar de celular ou desinstalar o app. Para restaurar, escolha o
+            arquivo exportado em "Importar".
           </Texto>
 
           <Botao
@@ -526,6 +626,15 @@ export default function AjustesScreen() {
             variante="neutro"
             aoPressionar={exportar}
             carregando={exportando}
+            style={{ marginBottom: espaco.sm }}
+          />
+
+          <Botao
+            titulo="Importar transações (.json)"
+            icone="upload"
+            variante="neutro"
+            aoPressionar={importar}
+            carregando={importando}
             style={{ marginBottom: espaco.sm }}
           />
 
