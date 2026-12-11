@@ -59,6 +59,7 @@ export default function HistoricoScreen() {
     definirMes,
     esconderValores,
     alternarValores,
+    usuarioId,
   } = useAppContext();
 
   const [transacoes, setTransacoes] = useState([]);
@@ -83,7 +84,7 @@ export default function HistoricoScreen() {
     const intervalo = intervaloDoMes(mes);
 
     try {
-      const lista = await listarTransacoes(db, {
+      const lista = await listarTransacoes(db, usuarioId, {
         tipo,
         busca: buscaAplicada,
         categorias: categoriasSelecionadas,
@@ -99,7 +100,7 @@ export default function HistoricoScreen() {
       setCarregando(false);
       setAtualizando(false);
     }
-  }, [db, mes, tipo, buscaAplicada, categoriasSelecionadas, incluirIgnorados]);
+  }, [db, usuarioId, mes, tipo, buscaAplicada, categoriasSelecionadas, incluirIgnorados]);
 
   useFocusEffect(
     useCallback(() => {
@@ -171,7 +172,7 @@ export default function HistoricoScreen() {
       textoConfirmar: "Excluir",
       destrutivo: true,
       aoConfirmar: async () => {
-        await excluirTransacao(db, transacao.id);
+        await excluirTransacao(db, usuarioId, transacao.id);
         await carregar();
       },
     });

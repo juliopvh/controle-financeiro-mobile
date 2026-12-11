@@ -10,6 +10,10 @@
   4. Atualizar, excluir e limpar.
   5. Resumos por periodo (mes), por categoria e evolucao mensal.
 
+  CONTAS: cada transacao pertence a um `usuario_id`. Todas as consultas
+  recebem o id da conta conectada e filtram por ele, para que uma conta
+  nunca consiga ler os lancamentos de outra.
+
   Observacao sobre datas:
   - `data` guarda o instante em ISO (ex.: 2026-07-10T12:00:00.000Z).
   - `mes` guarda a chave local "AAAA-MM", calculada no app, para que as
@@ -22,6 +26,18 @@
 
 export async function initializeDatabase(db) {
   await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS usuarios (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nome TEXT NOT NULL,
+      email TEXT NOT NULL,
+      senha_hash TEXT NOT NULL,
+      senha_salt TEXT NOT NULL,
+      biometria_ativa INTEGER NOT NULL DEFAULT 0,
+      criado_em TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_usuarios_email ON usuarios(email);
+
     CREATE TABLE IF NOT EXISTS transacoes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       descricao TEXT NOT NULL,
@@ -53,6 +69,10 @@ export async function initializeDatabase(db) {
     await db.execAsync("ALTER TABLE transacoes ADD COLUMN mes TEXT");
   }
 
+  if (!nomes.has("usuario_id")) {
+    await db.execAsync("ALTER TABLE transacoes ADD COLUMN usuario_id INTEGER");
+  }
+
   // Preenche a chave do mes em registros antigos (sempre no fuso local)
   await db.execAsync(`
     UPDATE transacoes
@@ -63,6 +83,10 @@ export async function initializeDatabase(db) {
   await db.execAsync(`
     CREATE INDEX IF NOT EXISTS idx_transacoes_data ON transacoes(data);
     CREATE INDEX IF NOT EXISTS idx_transacoes_mes ON transacoes(mes);
+    CREATE INDEX IF NOT EXISTS idx_transacoes_usuario_data
+      ON transacoes(usuario_id, data);
+    CREATE INDEX IF NOT EXISTS idx_transacoes_usuario_mes
+      ON transacoes(usuario_id, mes);
   `);
 }
 
@@ -78,13 +102,14 @@ function chaveMes(data) {
 // 2. CADASTRAR TRANSACAO
 // ========================================
 
-export async function salvarTransacao(db, transacao) {
+export async function salvarTransacao(db, usuarioId, transacao) {
   const data = transacao.data || new Date().toISOString();
 
   const resultado = await db.runAsync(
     `INSERT INTO transacoes
-      (descricao, valor, tipo, categoria, data, mes, anotacao, ignorado)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      (usuario_id, descricao, valor, tipo, categoria, data, mes, anotacao, ignorado)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    usuarioId,
     transacao.descricao,
     Math.abs(Number(transacao.valor) || 0),
     transacao.tipo,
@@ -104,6 +129,7 @@ export async function salvarTransacao(db, transacao) {
 
 export async function listarTransacoes(
   db,
+  usuarioId,
   {
     tipo = "todas",
     busca = "",
@@ -115,8 +141,8 @@ export async function listarTransacoes(
 ) {
   let sql = "SELECT * FROM transacoes";
 
-  const condicoes = [];
-  const parametros = [];
+  const condicoes = ["usuario_id = ?"];
+  const parametros = [usuarioId];
 
   if (tipo === "receita" || tipo === "despesa") {
     condicoes.push("tipo = ?");
@@ -162,16 +188,21 @@ export async function listarTransacoes(
   return db.getAllAsync(sql, ...parametros);
 }
 
-export async function obterTransacao(db, id) {
-  return db.getFirstAsync("SELECT * FROM transacoes WHERE id = ?", id);
+export async function obterTransacao(db, usuarioId, id) {
+  return db.getFirstAsync(
+    "SELECT * FROM transacoes WHERE id = ? AND usuario_id = ?",
+    id,
+    usuarioId,
+  );
 }
 
 export async function ultimasTransacoes(
   db,
+  usuarioId,
   { limite = 4, inicio, fim, incluirIgnorados = false } = {},
 ) {
-  const condicoes = [];
-  const parametros = [];
+  const condicoes = ["usuario_id = ?"];
+  const parametros = [usuarioId];
 
   if (!incluirIgnorados) {
     condicoes.push("ignorado = 0");
@@ -200,7 +231,7 @@ export async function ultimasTransacoes(
 // 4. ATUALIZAR TRANSACAO
 // ========================================
 
-export async function atualizarTransacao(db, id, transacao) {
+export async function atualizarTransacao(db, usuarioId, id, transacao) {
   const data = transacao.data || new Date().toISOString();
 
   const resultado = await db.runAsync(
@@ -213,7 +244,7 @@ export async function atualizarTransacao(db, id, transacao) {
             mes = ?,
             anotacao = ?,
             ignorado = ?
-      WHERE id = ?`,
+      WHERE id = ? AND usuario_id = ?`,
     transacao.descricao,
     Math.abs(Number(transacao.valor) || 0),
     transacao.tipo,
@@ -223,6 +254,7 @@ export async function atualizarTransacao(db, id, transacao) {
     transacao.anotacao?.trim() || null,
     transacao.ignorado ? 1 : 0,
     id,
+    usuarioId,
   );
 
   return resultado.changes;
@@ -232,17 +264,21 @@ export async function atualizarTransacao(db, id, transacao) {
 // 5. EXCLUIR
 // ========================================
 
-export async function excluirTransacao(db, id) {
+export async function excluirTransacao(db, usuarioId, id) {
   const resultado = await db.runAsync(
-    "DELETE FROM transacoes WHERE id = ?",
+    "DELETE FROM transacoes WHERE id = ? AND usuario_id = ?",
     id,
+    usuarioId,
   );
 
   return resultado.changes;
 }
 
-export async function limparTransacoes(db) {
-  const resultado = await db.runAsync("DELETE FROM transacoes");
+export async function limparTransacoes(db, usuarioId) {
+  const resultado = await db.runAsync(
+    "DELETE FROM transacoes WHERE usuario_id = ?",
+    usuarioId,
+  );
 
   return resultado.changes;
 }
@@ -251,9 +287,9 @@ export async function limparTransacoes(db) {
 // 6. RESUMO DO PERIODO (receitas, despesas, saldo)
 // ========================================
 
-export async function obterResumo(db, { inicio, fim } = {}) {
-  const condicoes = ["ignorado = 0"];
-  const parametros = [];
+export async function obterResumo(db, usuarioId, { inicio, fim } = {}) {
+  const condicoes = ["usuario_id = ?", "ignorado = 0"];
+  const parametros = [usuarioId];
 
   if (inicio) {
     condicoes.push("data >= ?");
@@ -291,9 +327,9 @@ export async function obterResumo(db, { inicio, fim } = {}) {
 // 7. RESUMO POR CATEGORIA
 // ========================================
 
-export async function resumoPorCategoria(db, tipo, { inicio, fim } = {}) {
-  const condicoes = ["tipo = ?", "ignorado = 0"];
-  const parametros = [tipo];
+export async function resumoPorCategoria(db, usuarioId, tipo, { inicio, fim } = {}) {
+  const condicoes = ["usuario_id = ?", "tipo = ?", "ignorado = 0"];
+  const parametros = [usuarioId, tipo];
 
   if (inicio) {
     condicoes.push("data >= ?");
@@ -319,7 +355,7 @@ export async function resumoPorCategoria(db, tipo, { inicio, fim } = {}) {
 // 8. EVOLUCAO DOS ULTIMOS MESES
 // ========================================
 
-export async function evolucaoMensal(db, { meses = 6, ate } = {}) {
+export async function evolucaoMensal(db, usuarioId, { meses = 6, ate } = {}) {
   const fim = ate ? new Date(ate) : new Date();
   const chaves = [];
 
@@ -332,8 +368,11 @@ export async function evolucaoMensal(db, { meses = 6, ate } = {}) {
             COALESCE(SUM(CASE WHEN tipo = 'receita' THEN valor ELSE 0 END), 0) AS receitas,
             COALESCE(SUM(CASE WHEN tipo = 'despesa' THEN valor ELSE 0 END), 0) AS despesas
        FROM transacoes
-      WHERE ignorado = 0 AND mes IN (${chaves.map(() => "?").join(", ")})
+      WHERE usuario_id = ?
+        AND ignorado = 0
+        AND mes IN (${chaves.map(() => "?").join(", ")})
       GROUP BY mes`,
+    usuarioId,
     ...chaves,
   );
 
@@ -358,6 +397,7 @@ export async function evolucaoMensal(db, { meses = 6, ate } = {}) {
 
 export async function historicoCategoria(
   db,
+  usuarioId,
   categoria,
   { meses = 6, ate } = {},
 ) {
@@ -371,10 +411,12 @@ export async function historicoCategoria(
   const linhas = await db.getAllAsync(
     `SELECT mes, COALESCE(SUM(valor), 0) AS total
        FROM transacoes
-      WHERE ignorado = 0
+      WHERE usuario_id = ?
+        AND ignorado = 0
         AND categoria = ?
         AND mes IN (${chaves.map(() => "?").join(", ")})
       GROUP BY mes`,
+    usuarioId,
     categoria,
     ...chaves,
   );

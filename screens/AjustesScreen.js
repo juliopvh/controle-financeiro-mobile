@@ -7,6 +7,7 @@ import {
   Switch,
   View,
 } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
@@ -14,15 +15,19 @@ import { useSQLiteContext } from "expo-sqlite";
 import Botao from "../components/Botao";
 import Cabecalho from "../components/Cabecalho";
 import CampoDinheiro from "../components/CampoDinheiro";
+import CampoTexto from "../components/CampoTexto";
 import Cartao from "../components/Cartao";
+import Sheet from "../components/Sheet";
 import TelaComAbas, { ESPACO_ABAS } from "../components/TelaComAbas";
 import Texto from "../components/Texto";
 import { colors, LISTA_TEMAS, NOMES_TEMAS } from "../colors";
 import { useAppContext } from "../contexts/AppContext";
+import { useAuth } from "../contexts/AuthContext";
 import {
   limparTransacoes,
   listarTransacoes,
 } from "../services/database";
+import { SENHA_MINIMA } from "../services/auth";
 import { confirmar } from "../utils/confirmar";
 import { espaco, raio } from "../theme/tokens";
 
@@ -32,6 +37,15 @@ function amostraTema(chave, temaResolvido) {
   }
 
   return colors[chave];
+}
+
+function iniciais(nome = "") {
+  return nome
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((parte) => parte.charAt(0).toUpperCase())
+    .join("");
 }
 
 export default function AjustesScreen() {
@@ -45,11 +59,32 @@ export default function AjustesScreen() {
     alternarValores,
     orcamento,
     definirOrcamento,
+    usuarioId,
   } = useAppContext();
+
+  const {
+    usuario,
+    biometria,
+    sair,
+    definirBiometria,
+    alterarSenha,
+    metodoEntrada,
+  } = useAuth();
 
   const [orcamentoLocal, setOrcamentoLocal] = useState(orcamento);
   const [mensagem, setMensagem] = useState("");
+  const [mensagemBiometria, setMensagemBiometria] = useState("");
+  const [processandoBiometria, setProcessandoBiometria] = useState(false);
   const [exportando, setExportando] = useState(false);
+
+  // PAINEL "ALTERAR SENHA"
+  const [painelSenhaAberto, setPainelSenhaAberto] = useState(false);
+  const [senhaAtual, setSenhaAtual] = useState("");
+  const [novaSenha, setNovaSenha] = useState("");
+  const [confirmacaoSenha, setConfirmacaoSenha] = useState("");
+  const [mostrarSenhas, setMostrarSenhas] = useState(false);
+  const [erroSenha, setErroSenha] = useState("");
+  const [salvandoSenha, setSalvandoSenha] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -66,12 +101,82 @@ export default function AjustesScreen() {
     );
   };
 
+  const alternarBiometria = async (ativa) => {
+    setMensagemBiometria("");
+    setProcessandoBiometria(true);
+
+    try {
+      await definirBiometria(ativa);
+      setMensagemBiometria(
+        ativa
+          ? "Biometria ativada para esta conta."
+          : "Biometria desativada. Use a senha para entrar.",
+      );
+    } catch (falha) {
+      setMensagemBiometria(
+        falha?.message || "Não foi possível alterar a biometria.",
+      );
+    } finally {
+      setProcessandoBiometria(false);
+    }
+  };
+
+  const abrirPainelSenha = () => {
+    setSenhaAtual("");
+    setNovaSenha("");
+    setConfirmacaoSenha("");
+    setErroSenha("");
+    setMostrarSenhas(false);
+    setPainelSenhaAberto(true);
+  };
+
+  const salvarNovaSenha = async () => {
+    if (salvandoSenha) {
+      return;
+    }
+
+    setErroSenha("");
+
+    if (metodoEntrada !== "biometria" && !senhaAtual) {
+      setErroSenha("Informe a senha atual.");
+      return;
+    }
+
+    if (novaSenha.length < SENHA_MINIMA) {
+      setErroSenha(
+        `A nova senha precisa ter pelo menos ${SENHA_MINIMA} caracteres.`,
+      );
+      return;
+    }
+
+    if (novaSenha !== confirmacaoSenha) {
+      setErroSenha("As senhas novas não são iguais.");
+      return;
+    }
+
+    setSalvandoSenha(true);
+
+    try {
+      await alterarSenha({ senhaAtual, novaSenha });
+      setPainelSenhaAberto(false);
+      setMensagem("Senha alterada.");
+    } catch (falha) {
+      setErroSenha(
+        falha?.message || "Não foi possível alterar a senha.",
+      );
+    } finally {
+      setSalvandoSenha(false);
+    }
+  };
+
   const exportar = async () => {
     setExportando(true);
     setMensagem("");
 
     try {
-      const lista = await listarTransacoes(db, { incluirIgnorados: true });
+      const lista = await listarTransacoes(db, usuarioId, {
+        incluirIgnorados: true,
+      });
 
       const conteudo = JSON.stringify(
         {
@@ -114,13 +219,13 @@ export default function AjustesScreen() {
     confirmar({
       titulo: "Apagar todos os dados",
       mensagem:
-        "Todas as transações serão removidas deste aparelho. Essa ação não pode ser desfeita. Exporte um backup antes, se precisar.",
+        "Todas as suas transações serão removidas deste aparelho. As outras contas não são afetadas. Essa ação não pode ser desfeita. Exporte um backup antes, se precisar.",
       textoConfirmar: "Apagar tudo",
       destrutivo: true,
       aoConfirmar: async () => {
         try {
-          await limparTransacoes(db);
-          setMensagem("Todos os lançamentos foram apagados.");
+          await limparTransacoes(db, usuarioId);
+          setMensagem("Todos os seus lançamentos foram apagados.");
         } catch (erro) {
           console.error("Erro ao apagar:", erro);
           setMensagem("Não foi possível apagar os dados.");
@@ -153,6 +258,99 @@ export default function AjustesScreen() {
             </Texto>
           </View>
         )}
+
+        <Cartao>
+          <Texto variante="secao">Conta</Texto>
+
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: espaco.md,
+              marginTop: espaco.md,
+              paddingBottom: espaco.md,
+              borderBottomWidth: 1,
+              borderBottomColor: tema.border,
+            }}
+          >
+            <View
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: 23,
+                backgroundColor: tema.accentSoft,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Texto variante="legendaForte" cor="accent">
+                {iniciais(usuario?.nome)}
+              </Texto>
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Texto variante="corpoForte" numberOfLines={1}>
+                {usuario?.nome || "Conta local"}
+              </Texto>
+              <Texto variante="legenda" cor="subtitle" numberOfLines={1}>
+                {usuario?.email}
+              </Texto>
+            </View>
+          </View>
+
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: espaco.md,
+              paddingTop: espaco.md,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Texto variante="corpoForte">Entrar com biometria</Texto>
+              <Texto variante="legenda" cor="subtitle">
+                {biometria.disponivel
+                  ? "Use a impressão digital ou o rosto do aparelho para desbloquear esta conta."
+                  : "Este aparelho não tem biometria configurada. Entre com a senha."}
+              </Texto>
+            </View>
+
+            <Switch
+              value={!!usuario?.biometria_ativa}
+              onValueChange={alternarBiometria}
+              disabled={!biometria.disponivel || processandoBiometria}
+              trackColor={{ false: tema.border, true: tema.accent }}
+              thumbColor={tema.escuro ? tema.subtitle : tema.surface}
+            />
+          </View>
+
+          {!!mensagemBiometria && (
+            <Texto
+              variante="legenda"
+              cor="subtitle"
+              style={{ marginTop: espaco.sm }}
+            >
+              {mensagemBiometria}
+            </Texto>
+          )}
+
+          <Botao
+            titulo="Alterar senha"
+            icone="key-variant"
+            variante="suave"
+            aoPressionar={abrirPainelSenha}
+            style={{ marginTop: espaco.lg }}
+          />
+
+          <Botao
+            titulo="Sair da conta"
+            icone="logout"
+            variante="neutro"
+            aoPressionar={sair}
+            style={{ marginTop: espaco.sm }}
+          />
+        </Cartao>
 
         <Cartao>
           <Texto variante="secao" style={{ marginBottom: espaco.xs }}>
@@ -318,8 +516,8 @@ export default function AjustesScreen() {
         <Cartao>
           <Texto variante="secao">Dados</Texto>
           <Texto variante="legenda" cor="subtitle" style={{ marginBottom: espaco.md }}>
-            Seus lançamentos ficam apenas neste aparelho. Exporte um backup antes de trocar de
-            celular ou desinstalar o app.
+            Seus lançamentos ficam apenas neste aparelho e nesta conta. Exporte um backup
+            antes de trocar de celular ou desinstalar o app.
           </Texto>
 
           <Botao
@@ -332,7 +530,7 @@ export default function AjustesScreen() {
           />
 
           <Botao
-            titulo="Apagar todos os dados"
+            titulo="Apagar meus dados"
             icone="trash-can-outline"
             variante="texto"
             aoPressionar={apagarTudo}
@@ -343,7 +541,7 @@ export default function AjustesScreen() {
           <Texto variante="secao">Sobre</Texto>
           <Texto variante="legenda" cor="subtitle" style={{ marginTop: espaco.xs }}>
             Meu Dinheiro {Constants.expoConfig?.version || "1.0.0"} · controle financeiro
-            pessoal, offline e sem cadastro.
+            pessoal, offline e protegido por conta.
           </Texto>
           <View
             style={{
@@ -358,6 +556,101 @@ export default function AjustesScreen() {
           </Texto>
         </Cartao>
       </ScrollView>
+
+      <Sheet
+        visivel={painelSenhaAberto}
+        aoFechar={() => setPainelSenhaAberto(false)}
+        titulo="Alterar senha"
+      >
+        <Texto variante="legenda" cor="subtitle" style={{ marginBottom: espaco.md }}>
+          {metodoEntrada === "biometria"
+            ? "Você entrou pela biometria. Ao salvar, confirmaremos sua digital para autorizar a troca."
+            : "Informe a senha atual para autorizar a troca."}
+        </Texto>
+
+        {metodoEntrada !== "biometria" && (
+          <CampoTexto
+            titulo="Senha atual"
+            valor={senhaAtual}
+            aoAlterar={setSenhaAtual}
+            placeholder="Sua senha de hoje"
+            icone="lock-outline"
+            secureTextEntry={!mostrarSenhas}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="next"
+          />
+        )}
+
+        <CampoTexto
+          titulo="Nova senha"
+          valor={novaSenha}
+          aoAlterar={setNovaSenha}
+          placeholder={`Pelo menos ${SENHA_MINIMA} caracteres`}
+          icone="lock-plus-outline"
+          secureTextEntry={!mostrarSenhas}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="next"
+        />
+
+        <CampoTexto
+          titulo="Confirmar nova senha"
+          valor={confirmacaoSenha}
+          aoAlterar={setConfirmacaoSenha}
+          placeholder="Repita a nova senha"
+          icone="lock-check-outline"
+          secureTextEntry={!mostrarSenhas}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="done"
+          onSubmitEditing={salvarNovaSenha}
+          style={{ marginBottom: espaco.lg }}
+          direita={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={mostrarSenhas ? "Ocultar senhas" : "Mostrar senhas"}
+              onPress={() => setMostrarSenhas((atual) => !atual)}
+              hitSlop={10}
+            >
+              <MaterialCommunityIcons
+                name={mostrarSenhas ? "eye-off-outline" : "eye-outline"}
+                size={20}
+                color={tema.textMuted}
+              />
+            </Pressable>
+          }
+        />
+
+        {!!erroSenha && (
+          <View
+            accessibilityRole="alert"
+            style={{
+              backgroundColor: tema.despesaSuave,
+              borderRadius: 10,
+              padding: espaco.md,
+              marginBottom: espaco.md,
+            }}
+          >
+            <Texto variante="legendaForte" cor="despesa">
+              {erroSenha}
+            </Texto>
+          </View>
+        )}
+
+        <Botao
+          titulo="Salvar nova senha"
+          icone="check"
+          aoPressionar={salvarNovaSenha}
+          carregando={salvandoSenha}
+        />
+      </Sheet>
     </TelaComAbas>
   );
 }

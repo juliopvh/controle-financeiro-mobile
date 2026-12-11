@@ -11,13 +11,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useColorScheme } from "react-native";
 
 import { colors, LISTA_TEMAS, NOMES_TEMAS } from "../colors";
+import { useAuth } from "./AuthContext";
 import { inicioDoMes, ehMesAtual, somarMeses } from "../services/formato";
 import { espaco, raio, tipo } from "../theme/tokens";
 
-// CHAVES PERSISTIDAS NO DISPOSITIVO
+// CHAVES PERSISTIDAS NO DISPOSITIVO (uma por conta)
 const CHAVE_TEMA = "tema";
 const CHAVE_ESCONDER = "esconderValores";
 const CHAVE_ORCAMENTO = "orcamento";
+
+function chaveDaConta(chave, usuarioId) {
+  return usuarioId ? `${chave}:u${usuarioId}` : chave;
+}
 
 // TEMAS DISPONIVEIS NO APP
 export const TEMAS = LISTA_TEMAS;
@@ -28,6 +33,8 @@ const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
   const esquemaSistema = useColorScheme();
+  const { usuario } = useAuth();
+  const usuarioId = usuario?.id ?? null;
 
   // TEMA ESCOLHIDO ("sistema" segue o aparelho)
   const [temaAtual, setTemaAtual] = useState("sistema");
@@ -41,31 +48,46 @@ export function AppProvider({ children }) {
   // ORCAMENTO MENSAL DE DESPESAS (opcional)
   const [orcamento, setOrcamento] = useState(0);
 
-  // NOME DO USUARIO (mantido para compatibilidade)
-  const [nomeUsuario, setNomeUsuario] = useState("");
-
-  // CARREGA AS PREFERENCIAS SALVAS
+  // CARREGA AS PREFERENCIAS DA CONTA CONECTADA
   useEffect(() => {
+    let ativo = true;
+
+    // Ao trocar de conta, nunca herda as preferencias da anterior.
+    setTemaAtual("sistema");
+    setEsconderValores(false);
+    setOrcamento(0);
+    setMes(inicioDoMes(new Date()));
+
+    if (!usuarioId) {
+      return undefined;
+    }
+
     const carregarPreferencias = async () => {
       try {
         const valores = await AsyncStorage.multiGet([
-          CHAVE_TEMA,
-          CHAVE_ESCONDER,
-          CHAVE_ORCAMENTO,
+          chaveDaConta(CHAVE_TEMA, usuarioId),
+          chaveDaConta(CHAVE_ESCONDER, usuarioId),
+          chaveDaConta(CHAVE_ORCAMENTO, usuarioId),
         ]);
 
+        if (!ativo) {
+          return;
+        }
+
         const mapa = Object.fromEntries(valores);
-        const temaSalvo = mapa[CHAVE_TEMA];
+        const temaSalvo = mapa[chaveDaConta(CHAVE_TEMA, usuarioId)];
 
         if (temaSalvo && TEMAS.includes(temaSalvo)) {
           setTemaAtual(temaSalvo);
         }
 
-        if (mapa[CHAVE_ESCONDER] === "true") {
+        if (mapa[chaveDaConta(CHAVE_ESCONDER, usuarioId)] === "true") {
           setEsconderValores(true);
         }
 
-        const orcamentoSalvo = Number(mapa[CHAVE_ORCAMENTO]);
+        const orcamentoSalvo = Number(
+          mapa[chaveDaConta(CHAVE_ORCAMENTO, usuarioId)],
+        );
 
         if (Number.isFinite(orcamentoSalvo) && orcamentoSalvo > 0) {
           setOrcamento(orcamentoSalvo);
@@ -76,7 +98,11 @@ export function AppProvider({ children }) {
     };
 
     carregarPreferencias();
-  }, []);
+
+    return () => {
+      ativo = false;
+    };
+  }, [usuarioId]);
 
   // TEMA RESOLVIDO: "sistema" usa a preferencia do aparelho
   const temaResolvido =
@@ -97,16 +123,19 @@ export function AppProvider({ children }) {
     [temaResolvido],
   );
 
-  const definirTema = useCallback((novoTema) => {
-    if (!TEMAS.includes(novoTema)) {
-      return;
-    }
+  const definirTema = useCallback(
+    (novoTema) => {
+      if (!TEMAS.includes(novoTema)) {
+        return;
+      }
 
-    setTemaAtual(novoTema);
-    AsyncStorage.setItem(CHAVE_TEMA, novoTema).catch((erro) =>
-      console.error("Erro ao salvar o tema:", erro),
-    );
-  }, []);
+      setTemaAtual(novoTema);
+      AsyncStorage.setItem(chaveDaConta(CHAVE_TEMA, usuarioId), novoTema).catch(
+        (erro) => console.error("Erro ao salvar o tema:", erro),
+      );
+    },
+    [usuarioId],
+  );
 
   // MANTIDO: alterna para a proxima opcao (usado em versoes anteriores)
   const trocarTema = useCallback(() => {
@@ -120,22 +149,29 @@ export function AppProvider({ children }) {
     setEsconderValores((atual) => {
       const proximo = !atual;
 
-      AsyncStorage.setItem(CHAVE_ESCONDER, String(proximo)).catch((erro) =>
+      AsyncStorage.setItem(
+        chaveDaConta(CHAVE_ESCONDER, usuarioId),
+        String(proximo),
+      ).catch((erro) =>
         console.error("Erro ao salvar a preferencia de valores:", erro),
       );
 
       return proximo;
     });
-  }, []);
+  }, [usuarioId]);
 
-  const definirOrcamento = useCallback((valor) => {
-    const numero = Number(valor) || 0;
+  const definirOrcamento = useCallback(
+    (valor) => {
+      const numero = Number(valor) || 0;
 
-    setOrcamento(numero);
-    AsyncStorage.setItem(CHAVE_ORCAMENTO, String(numero)).catch((erro) =>
-      console.error("Erro ao salvar o orcamento:", erro),
-    );
-  }, []);
+      setOrcamento(numero);
+      AsyncStorage.setItem(
+        chaveDaConta(CHAVE_ORCAMENTO, usuarioId),
+        String(numero),
+      ).catch((erro) => console.error("Erro ao salvar o orcamento:", erro));
+    },
+    [usuarioId],
+  );
 
   const mudarMes = useCallback((quantidade) => {
     setMes((atual) => somarMeses(atual, quantidade));
@@ -168,8 +204,9 @@ export function AppProvider({ children }) {
       irParaMesAtual,
       orcamento,
       definirOrcamento,
-      nomeUsuario,
-      setNomeUsuario,
+      usuario,
+      usuarioId,
+      nomeUsuario: usuario?.nome || "",
     }),
     [
       temaAtual,
@@ -186,7 +223,8 @@ export function AppProvider({ children }) {
       irParaMesAtual,
       orcamento,
       definirOrcamento,
-      nomeUsuario,
+      usuario,
+      usuarioId,
     ],
   );
 

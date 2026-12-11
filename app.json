@@ -29,7 +29,14 @@
           "root": "src/app"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use a biometria para entrar na sua conta do Meu Dinheiro."
+        }
+      ]
     ]
   }
 }

@@ -38,7 +38,7 @@ export default function NovaTransacaoScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { tema } = useAppContext();
+  const { tema, usuarioId } = useAppContext();
 
   const idEdicao = params.id ? Number(params.id) : null;
   const tipoInicial = params.tipo === "receita" ? "receita" : "despesa";
@@ -63,7 +63,7 @@ export default function NovaTransacaoScreen() {
 
     let ativo = true;
 
-    obterTransacao(db, idEdicao)
+    obterTransacao(db, usuarioId, idEdicao)
       .then((registro) => {
         if (!ativo || !registro) {
           return;
@@ -83,7 +83,7 @@ export default function NovaTransacaoScreen() {
     return () => {
       ativo = false;
     };
-  }, [db, idEdicao]);
+  }, [db, idEdicao, usuarioId]);
 
   const categorias = useMemo(
     () => categoriasParaEdicao(tipo, idEdicao ? categoria : null, tema),
@@ -131,9 +131,9 @@ export default function NovaTransacaoScreen() {
       };
 
       if (idEdicao) {
-        await atualizarTransacao(db, idEdicao, dados);
+        await atualizarTransacao(db, usuarioId, idEdicao, dados);
       } else {
-        await salvarTransacao(db, dados);
+        await salvarTransacao(db, usuarioId, dados);
       }
 
       if (router.canGoBack()) {

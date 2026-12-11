@@ -14,10 +14,16 @@ import { useEffect } from "react";
 import { Platform, UIManager } from "react-native";
 
 import { AppProvider, useAppContext } from "../../contexts/AppContext";
+import { AuthProvider, useAuth } from "../../contexts/AuthContext";
 import { initializeDatabase } from "../../services/database";
 
 function AppStack() {
   const { tema } = useAppContext();
+  const { usuario, carregando } = useAuth();
+
+  if (carregando) {
+    return null;
+  }
 
   return (
     <>
@@ -29,13 +35,20 @@ function AppStack() {
           animation: "fade",
         }}
       >
-        <Stack.Screen name="index" />
-        <Stack.Screen name="historico" />
-        <Stack.Screen name="analises" />
-        <Stack.Screen name="ajustes" />
-        <Stack.Screen name="nova-transacao" options={{ animation: "slide_from_bottom" }} />
-        <Stack.Screen name="transacao/[id]" options={{ animation: "slide_from_right" }} />
-        <Stack.Screen name="categoria/[nome]" options={{ animation: "slide_from_right" }} />
+        <Stack.Protected guard={!!usuario} redirectTo="login">
+          <Stack.Screen name="index" />
+          <Stack.Screen name="historico" />
+          <Stack.Screen name="analises" />
+          <Stack.Screen name="ajustes" />
+          <Stack.Screen name="nova-transacao" options={{ animation: "slide_from_bottom" }} />
+          <Stack.Screen name="transacao/[id]" options={{ animation: "slide_from_right" }} />
+          <Stack.Screen name="categoria/[nome]" options={{ animation: "slide_from_right" }} />
+        </Stack.Protected>
+
+        <Stack.Protected guard={!usuario}>
+          <Stack.Screen name="login" />
+          <Stack.Screen name="cadastro" options={{ animation: "slide_from_right" }} />
+        </Stack.Protected>
       </Stack>
     </>
   );
@@ -67,9 +80,11 @@ export default function RootLayout() {
       onInit={initializeDatabase}
       onError={(erro) => console.error("Erro ao inicializar SQLite:", erro)}
     >
-      <AppProvider>
-        <AppStack />
-      </AppProvider>
+      <AuthProvider>
+        <AppProvider>
+          <AppStack />
+        </AppProvider>
+      </AuthProvider>
     </SQLiteProvider>
   );
 }

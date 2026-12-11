@@ -45,7 +45,8 @@ const ABAS = [
 export default function AnalisesScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
-  const { tema, mes, definirMes, esconderValores, alternarValores } = useAppContext();
+  const { tema, mes, definirMes, esconderValores, alternarValores, usuarioId } =
+    useAppContext();
 
   const [aba, setAba] = useState("despesas");
   const [categorias, setCategorias] = useState({ despesa: [], receita: [] });
@@ -60,10 +61,10 @@ export default function AnalisesScreen() {
 
     try {
       const [novoResumo, despesas, receitas, serie] = await Promise.all([
-        obterResumo(db, intervalo),
-        resumoPorCategoria(db, "despesa", intervalo),
-        resumoPorCategoria(db, "receita", intervalo),
-        evolucaoMensal(db, { meses: 6, ate: mes }),
+        obterResumo(db, usuarioId, intervalo),
+        resumoPorCategoria(db, usuarioId, "despesa", intervalo),
+        resumoPorCategoria(db, usuarioId, "receita", intervalo),
+        evolucaoMensal(db, usuarioId, { meses: 6, ate: mes }),
       ]);
 
       setResumo(novoResumo);
@@ -80,7 +81,7 @@ export default function AnalisesScreen() {
       setCarregando(false);
       setAtualizando(false);
     }
-  }, [db, mes]);
+  }, [db, mes, usuarioId]);
 
   useFocusEffect(
     useCallback(() => {

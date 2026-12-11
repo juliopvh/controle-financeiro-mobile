@@ -30,7 +30,7 @@ export default function CategoriaScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { tema, mes } = useAppContext();
+  const { tema, mes, usuarioId } = useAppContext();
 
   const nome = Array.isArray(params.nome) ? params.nome[0] : params.nome;
   const tipo = params.tipo === "receita" ? "receita" : "despesa";
@@ -47,14 +47,14 @@ export default function CategoriaScreen() {
       const intervalo = intervaloDoMes(mes);
 
       const [historico, lista, categorias] = await Promise.all([
-        historicoCategoria(db, nome, { meses: 6, ate: mes }),
-        listarTransacoes(db, {
+        historicoCategoria(db, usuarioId, nome, { meses: 6, ate: mes }),
+        listarTransacoes(db, usuarioId, {
           tipo,
           categorias: [nome],
           incluirIgnorados: true,
           ...intervalo,
         }),
-        resumoPorCategoria(db, tipo, intervalo),
+        resumoPorCategoria(db, usuarioId, tipo, intervalo),
       ]);
 
       setSerie(
@@ -80,7 +80,7 @@ export default function CategoriaScreen() {
     } finally {
       setCarregando(false);
     }
-  }, [db, mes, nome, tipo]);
+  }, [db, mes, nome, tipo, usuarioId]);
 
   useFocusEffect(
     useCallback(() => {

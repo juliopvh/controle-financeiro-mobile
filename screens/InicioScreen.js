@@ -71,6 +71,7 @@ export default function InicioScreen() {
     esconderValores,
     alternarValores,
     orcamento,
+    usuarioId,
   } = useAppContext();
 
   const [resumo, setResumo] = useState({ receitas: 0, despesas: 0, saldo: 0 });
@@ -85,9 +86,9 @@ export default function InicioScreen() {
 
     try {
       const [novoResumo, novasCategorias, novasUltimas] = await Promise.all([
-        obterResumo(db, intervalo),
-        resumoPorCategoria(db, "despesa", intervalo),
-        ultimasTransacoes(db, { limite: 4, ...intervalo }),
+        obterResumo(db, usuarioId, intervalo),
+        resumoPorCategoria(db, usuarioId, "despesa", intervalo),
+        ultimasTransacoes(db, usuarioId, { limite: 4, ...intervalo }),
       ]);
 
       setResumo(novoResumo);
@@ -99,7 +100,7 @@ export default function InicioScreen() {
       setCarregando(false);
       setAtualizando(false);
     }
-  }, [db, mes]);
+  }, [db, mes, usuarioId]);
 
   useFocusEffect(
     useCallback(() => {

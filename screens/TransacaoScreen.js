@@ -66,14 +66,14 @@ export default function TransacaoScreen() {
   const { id } = useLocalSearchParams();
   const db = useSQLiteContext();
   const router = useRouter();
-  const { tema } = useAppContext();
+  const { tema, usuarioId } = useAppContext();
 
   const [transacao, setTransacao] = useState(null);
   const [erro, setErro] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
-      const registro = await obterTransacao(db, Number(id));
+      const registro = await obterTransacao(db, usuarioId, Number(id));
 
       if (!registro) {
         setErro(true);
@@ -86,7 +86,7 @@ export default function TransacaoScreen() {
       console.error("Erro ao carregar transação:", falha);
       setErro(true);
     }
-  }, [db, id]);
+  }, [db, id, usuarioId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -100,7 +100,7 @@ export default function TransacaoScreen() {
     }
 
     try {
-      await atualizarTransacao(db, transacao.id, {
+      await atualizarTransacao(db, usuarioId, transacao.id, {
         ...transacao,
         ignorado: transacao.ignorado ? 0 : 1,
       });
@@ -123,7 +123,7 @@ export default function TransacaoScreen() {
       destrutivo: true,
       aoConfirmar: async () => {
         try {
-          await excluirTransacao(db, transacao.id);
+          await excluirTransacao(db, usuarioId, transacao.id);
 
           if (router.canGoBack()) {
             router.back();
