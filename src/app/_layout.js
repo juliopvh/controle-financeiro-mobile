@@ -64,6 +64,10 @@ function AppStack() {
           <Stack.Screen name="login" />
           <Stack.Screen name="cadastro" options={{ animation: "slide_from_right" }} />
         </Stack.Protected>
+
+        {/* Publica: acessivel com ou sem sessao (usada tambem como URL da
+            politica de privacidade na Play Store, na versao web). */}
+        <Stack.Screen name="privacidade" options={{ presentation: "modal" }} />
       </Stack>
     </>
   );

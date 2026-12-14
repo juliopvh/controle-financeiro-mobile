@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Constants from "expo-constants";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 
 import Botao from "../components/Botao";
@@ -71,6 +71,7 @@ export default function AjustesScreen() {
     sair,
     definirBiometria,
     alterarSenha,
+    excluirConta,
     metodoEntrada,
   } = useAuth();
 
@@ -89,6 +90,12 @@ export default function AjustesScreen() {
   const [mostrarSenhas, setMostrarSenhas] = useState(false);
   const [erroSenha, setErroSenha] = useState("");
   const [salvandoSenha, setSalvandoSenha] = useState(false);
+
+  // PAINEL "EXCLUIR CONTA"
+  const [painelExcluirAberto, setPainelExcluirAberto] = useState(false);
+  const [senhaExcluir, setSenhaExcluir] = useState("");
+  const [erroExcluir, setErroExcluir] = useState("");
+  const [excluindoConta, setExcluindoConta] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -170,6 +177,39 @@ export default function AjustesScreen() {
       );
     } finally {
       setSalvandoSenha(false);
+    }
+  };
+
+  const abrirPainelExcluir = () => {
+    setSenhaExcluir("");
+    setErroExcluir("");
+    setPainelExcluirAberto(true);
+  };
+
+  // Roda depois do Alert/confirm de destruicao. A confirmacao de identidade
+  // (senha ou biometria) acontece dentro do AuthContext, junto da exclusao.
+  const executarExclusao = async () => {
+    if (excluindoConta) {
+      return;
+    }
+
+    setErroExcluir("");
+
+    if (metodoEntrada !== "biometria" && !senhaExcluir) {
+      setErroExcluir("Informe sua senha para confirmar.");
+      return;
+    }
+
+    setExcluindoConta(true);
+
+    try {
+      await excluirConta({ senha: senhaExcluir });
+      setPainelExcluirAberto(false);
+      // A sessao termina aqui: o app volta para a tela de login.
+    } catch (falha) {
+      setErroExcluir(falha?.message || "Não foi possível excluir a conta.");
+    } finally {
+      setExcluindoConta(false);
     }
   };
 
@@ -449,6 +489,15 @@ export default function AjustesScreen() {
             aoPressionar={sair}
             style={{ marginTop: espaco.sm }}
           />
+
+          <Botao
+            titulo="Excluir conta"
+            icone="account-remove-outline"
+            variante="texto"
+            corTexto={tema.danger}
+            aoPressionar={abrirPainelExcluir}
+            style={{ marginTop: espaco.xs }}
+          />
         </Cartao>
 
         <Cartao>
@@ -663,6 +712,13 @@ export default function AjustesScreen() {
             Design inspirado em padrões de apps financeiros modernos. Nenhum dado é enviado para
             servidores.
           </Texto>
+          <Botao
+            titulo="Política de privacidade"
+            icone="shield-lock-outline"
+            variante="neutro"
+            aoPressionar={() => router.push("/privacidade")}
+            style={{ marginTop: espaco.md }}
+          />
         </Cartao>
       </ScrollView>
 
@@ -758,6 +814,100 @@ export default function AjustesScreen() {
           icone="check"
           aoPressionar={salvarNovaSenha}
           carregando={salvandoSenha}
+        />
+      </Sheet>
+
+      <Sheet
+        visivel={painelExcluirAberto}
+        aoFechar={() => setPainelExcluirAberto(false)}
+        titulo="Excluir conta"
+      >
+        <View
+          accessibilityRole="alert"
+          style={{
+            backgroundColor: tema.despesaSuave,
+            borderRadius: 10,
+            padding: espaco.md,
+            marginBottom: espaco.md,
+          }}
+        >
+          <Texto variante="legendaForte" cor="despesa">
+            Sua conta e todos os lançamentos deste aparelho serão apagados de
+            vez. Essa ação não pode ser desfeita.
+          </Texto>
+        </View>
+
+        <Texto variante="legenda" cor="subtitle" style={{ marginBottom: espaco.md }}>
+          Se quiser guardar um histórico antes, exporte um backup em
+          {" "}
+          <Texto variante="legendaForte" cor="subtitle">
+            Dados → Exportar transações
+          </Texto>
+          . A exclusão remove a conta, os lançamentos e o atalho biométrico
+          deste aparelho.
+        </Texto>
+
+        {metodoEntrada !== "biometria" ? (
+          <CampoTexto
+            titulo="Senha atual"
+            valor={senhaExcluir}
+            aoAlterar={setSenhaExcluir}
+            placeholder="Sua senha de hoje"
+            icone="lock-outline"
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="done"
+            onSubmitEditing={executarExclusao}
+            style={{ marginBottom: espaco.md }}
+          />
+        ) : (
+          <Texto variante="legenda" cor="subtitle" style={{ marginBottom: espaco.md }}>
+            Você entrou pela biometria. Ao confirmar, pediremos sua digital
+            para autorizar a exclusão.
+          </Texto>
+        )}
+
+        {!!erroExcluir && (
+          <View
+            accessibilityRole="alert"
+            style={{
+              backgroundColor: tema.despesaSuave,
+              borderRadius: 10,
+              padding: espaco.md,
+              marginBottom: espaco.md,
+            }}
+          >
+            <Texto variante="legendaForte" cor="despesa">
+              {erroExcluir}
+            </Texto>
+          </View>
+        )}
+
+        <Botao
+          titulo="Excluir minha conta"
+          icone="trash-can-outline"
+          variante="perigo"
+          aoPressionar={() =>
+            confirmar({
+              titulo: "Excluir conta",
+              mensagem:
+                "Sua conta e todos os lançamentos deste aparelho serão apagados. Essa ação não pode ser desfeita.",
+              textoConfirmar: "Excluir conta",
+              destrutivo: true,
+              aoConfirmar: executarExclusao,
+            })
+          }
+          carregando={excluindoConta}
+        />
+
+        <Botao
+          titulo="Manter minha conta"
+          variante="neutro"
+          aoPressionar={() => setPainelExcluirAberto(false)}
+          style={{ marginTop: espaco.sm }}
         />
       </Sheet>
     </TelaComAbas>

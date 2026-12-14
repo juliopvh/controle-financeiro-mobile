@@ -21,6 +21,7 @@ import {
   buscarUsuarioPorId,
   criarUsuario,
   definirBiometriaUsuario,
+  excluirConta as excluirContaUsuario,
   redefinirSenha as redefinirSenhaUsuario,
   verificarSenha as verificarSenhaUsuario,
 } from "../services/auth";
@@ -283,6 +284,57 @@ export function AuthProvider({ children }) {
     [usuario, metodoEntrada, db],
   );
 
+  // Exclui a conta conectada de vez: transacoes, registro do usuario e as
+  // chaves locais (atalho biometrico e ultimo usuario). A confirmacao de
+  // identidade segue o mesmo padrao da troca de senha.
+  const excluirConta = useCallback(
+    async ({ senha }) => {
+      if (!usuario) {
+        throw erro("sessao", "Entre na conta para excluí-la.");
+      }
+
+      if (metodoEntrada === "biometria") {
+        const confirmou = await autenticarBiometria(
+          "Confirme para excluir sua conta",
+        );
+
+        if (!confirmou) {
+          throw erro("biometria", "Biometria não confirmada.");
+        }
+      } else {
+        const confere = await verificarSenhaUsuario(
+          db,
+          usuario.id,
+          senha || "",
+        );
+
+        if (!confere) {
+          throw erro("senha_incorreta", "A senha não confere.");
+        }
+      }
+
+      await excluirContaUsuario(db, usuario.id);
+
+      // Melhor esforco: se o cofre falhar, os dados do banco ja foram
+      // apagados e a sessao termina do mesmo jeito.
+      try {
+        await apagarChave(chaveBiometria(usuario.id));
+      } catch (falha) {
+        console.error("Erro ao apagar a marca biometrica da conta:", falha);
+      }
+
+      try {
+        await apagarChave(CHAVE_ULTIMO_USUARIO);
+      } catch (falha) {
+        console.error("Erro ao apagar o ultimo usuario:", falha);
+      }
+
+      setUltimoUsuario((atual) => (atual?.id === usuario.id ? null : atual));
+      sair();
+    },
+    [usuario, metodoEntrada, db, sair],
+  );
+
   // Liga/desliga o atalho biometrico da conta conectada.
   const definirBiometria = useCallback(
     async (ativa) => {
@@ -340,6 +392,7 @@ export function AuthProvider({ children }) {
       confirmarRedefinicaoPorBiometria,
       redefinirSenha,
       alterarSenha,
+      excluirConta,
     }),
     [
       usuario,
@@ -355,6 +408,7 @@ export function AuthProvider({ children }) {
       confirmarRedefinicaoPorBiometria,
       redefinirSenha,
       alterarSenha,
+      excluirConta,
     ],
   );
 

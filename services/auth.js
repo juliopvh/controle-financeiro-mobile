@@ -148,6 +148,15 @@ export async function verificarSenha(db, id, senha) {
   return hash === registro.senha_hash;
 }
 
+// Exclui a conta e todos os lancamentos dela. Roda em uma transacao:
+// ou tudo sai do banco, ou nada sai.
+export async function excluirConta(db, id) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("DELETE FROM transacoes WHERE usuario_id = ?", id);
+    await db.runAsync("DELETE FROM usuarios WHERE id = ?", id);
+  });
+}
+
 // Grava uma nova senha (sal novo + hash novo). A validacao do tamanho
 // fica nas telas, como no cadastro.
 export async function redefinirSenha(db, id, novaSenha) {
